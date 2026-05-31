@@ -15,9 +15,9 @@ type OrderContextValue = {
   orders: Order[];
   now: number;
   myOrderNumber: string | null;
-  addToCart: (product: Product) => void;
-  changeQuantity: (productId: string, delta: number) => void;
-  removeFromCart: (productId: string) => void;
+  addToCart: (product: Product, heating?: boolean) => void;
+  changeQuantity: (productId: string, heating: boolean, delta: number) => void;
+  removeFromCart: (productId: string, heating: boolean) => void;
   submitOrder: () => string | null;
   resetMyOrder: () => void;
   advance: (orderNumber: string, to: OrderStage) => void;
@@ -27,6 +27,9 @@ type OrderContextValue = {
 const OrderContext = createContext<OrderContextValue | null>(null);
 
 const pad3 = (n: number) => n.toString().padStart(3, "0");
+
+const sameLine = (c: CartItem, productId: string, heating: boolean) =>
+  c.product.id === productId && Boolean(c.heating) === heating;
 
 export function OrderProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -40,32 +43,36 @@ export function OrderProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(id);
   }, []);
 
-  const addToCart = useCallback((product: Product) => {
+  const addToCart = useCallback((product: Product, heating?: boolean) => {
+    const h = product.requiresHeating ? Boolean(heating) : false;
     setCart((prev) => {
-      const found = prev.find((c) => c.product.id === product.id);
+      const found = prev.find((c) => sameLine(c, product.id, h));
       if (found) {
         return prev.map((c) =>
-          c.product.id === product.id ? { ...c, quantity: c.quantity + 1 } : c,
+          sameLine(c, product.id, h) ? { ...c, quantity: c.quantity + 1 } : c,
         );
       }
-      return [...prev, { product, quantity: 1 }];
+      return [...prev, { product, quantity: 1, heating: h }];
     });
   }, []);
 
-  const changeQuantity = useCallback((productId: string, delta: number) => {
-    setCart((prev) =>
-      prev
-        .map((c) =>
-          c.product.id === productId
-            ? { ...c, quantity: c.quantity + delta }
-            : c,
-        )
-        .filter((c) => c.quantity > 0),
-    );
-  }, []);
+  const changeQuantity = useCallback(
+    (productId: string, heating: boolean, delta: number) => {
+      setCart((prev) =>
+        prev
+          .map((c) =>
+            sameLine(c, productId, heating)
+              ? { ...c, quantity: c.quantity + delta }
+              : c,
+          )
+          .filter((c) => c.quantity > 0),
+      );
+    },
+    [],
+  );
 
-  const removeFromCart = useCallback((productId: string) => {
-    setCart((prev) => prev.filter((c) => c.product.id !== productId));
+  const removeFromCart = useCallback((productId: string, heating: boolean) => {
+    setCart((prev) => prev.filter((c) => !sameLine(c, productId, heating)));
   }, []);
 
   const submitOrder = useCallback(() => {
