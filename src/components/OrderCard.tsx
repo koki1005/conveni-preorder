@@ -41,8 +41,24 @@ export default function OrderCard({
 
       <ul className="mt-2 space-y-0.5 text-sm text-neutral-700">
         {order.items.map((c) => (
-          <li key={c.product.id} className="flex justify-between">
-            <span>{c.product.name}</span>
+          <li
+            key={`${c.product.id}-${c.heating ? "h" : "n"}`}
+            className="flex justify-between"
+          >
+            <span>
+              {c.product.name}
+              {c.product.requiresHeating && (
+                <span
+                  className={`ml-1 rounded px-1 py-0.5 text-[10px] ${
+                    c.heating
+                      ? "bg-orange-100 text-orange-700"
+                      : "bg-neutral-100 text-neutral-500"
+                  }`}
+                >
+                  {c.heating ? "温め" : "そのまま"}
+                </span>
+              )}
+            </span>
             <span className="text-neutral-500">× {c.quantity}</span>
           </li>
         ))}
